@@ -1,3 +1,7 @@
+2026-12-26 - 2.0.0.20 - Compact Calculator
+
+- **Updated the Compact Calculator.** Results share a row when there is room and stack in narrow windows. Copy and Save stay at the bottom while you scroll.
+
 2026-11-28 - 2.0.0.17 - On-demand interface resources
 
 - **Reduced interface memory use while windows are closed.** The plugin loads fonts and backdrop resources when needed and releases them when the last window closes.

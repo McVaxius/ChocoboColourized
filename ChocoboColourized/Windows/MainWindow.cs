@@ -104,12 +104,13 @@ public class MainWindow : Window, IDisposable
         MaterialSkin.Backdrop();
         using var structuralBackgrounds = MaterialSkin.StructuralBackgroundStyle();
         windowMotion.DrawChrome();
-        DrawHeader();
+        if (!ChocoboPresentation.Compact) DrawHeader();
         using var tabFont = UiText.Font(UiFontRole.Action);
         using var tabs = new MaterialStyleScope();
         tabs.Style(ImGuiStyleVar.FramePadding, new Vector2(16, ChocoboPresentation.Compact ? 12 : 16) * MaterialTheme.Metrics.Scale);
         tabs.Style(ImGuiStyleVar.ItemInnerSpacing, new Vector2(0, ImGui.GetStyle().ItemInnerSpacing.Y));
         if (ChocoboPresentation.Compact) ImGui.SetCursorPosX(ImGui.GetCursorPosX() - 2 * MaterialTheme.Metrics.Scale);
+        if (ChocoboPresentation.Compact) DrawCompactSupport();
         bool tabsOpen;
         using (MaterialText.PushLineHeight(UiText.T("Calculator"), UiText.T("Timers"), UiText.T("Automation")))
             tabsOpen = ImGui.BeginTabBar("MainTabs", ImGuiTabBarFlags.FittingPolicyScroll);
@@ -142,6 +143,28 @@ public class MainWindow : Window, IDisposable
         }
     }
 
+    private void DrawCompactSupport()
+    {
+        var s = MaterialTheme.Metrics.Scale;
+        var start = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var supportWidth = MaterialText.Measure(UiText.T("Support on Ko-fi")).X + 100 * s;
+        var tabsWidth = Math.Max(256 * s, MaterialText.Measure(UiText.T("Calculator")).X + 56 * s)
+            + Math.Max(200 * s, MaterialText.Measure(UiText.T("Timers")).X + 56 * s)
+            + Math.Max(280 * s, MaterialText.Measure(UiText.T("Automation")).X + 56 * s) + 3 * ImGui.GetStyle().ItemInnerSpacing.X;
+        var sharesRow = width >= tabsWidth + supportWidth + 24 * s;
+        ImGui.SetCursorScreenPos(start + new Vector2(Math.Max(0, width - supportWidth), 0));
+        DrawSupport(supportWidth);
+        if (sharesRow) ImGui.SetCursorScreenPos(start);
+    }
+
+    private static void DrawSupport(float width)
+    {
+        if (UiGui.IconButton("\u2661 Ko-fi \u2661", MaterialIcon.Heart, new Vector2(width, ImGui.GetFrameHeight()), MaterialIcon.ExternalLink, UiText.T("Support on Ko-fi")))
+            Process.Start(new ProcessStartInfo { FileName = "https://ko-fi.com/mcvaxius", UseShellExecute = true });
+        if (ImGui.IsItemHovered()) UiGui.SetTooltip("Support development on Ko-fi");
+    }
+
     private void DrawHeader()
     {
         var s = MaterialTheme.Metrics.Scale;
@@ -151,9 +174,7 @@ public class MainWindow : Window, IDisposable
                 MaterialLcars.Header(UiText.T("Chocobo Colourized"));
             UiGui.TextColored(MaterialTheme.Current.Colors.OnSurfaceVariant, "Plan your chocobo's colour with precision.");
             var lcarsSupportWidth = MaterialText.Measure(UiText.T("Support on Ko-fi")).X + 92 * s;
-            if (UiGui.IconButton("\u2661 Ko-fi \u2661", MaterialIcon.Heart, new Vector2(lcarsSupportWidth, ImGui.GetFrameHeight()), MaterialIcon.ExternalLink, UiText.T("Support on Ko-fi")))
-                Process.Start(new ProcessStartInfo { FileName = "https://ko-fi.com/mcvaxius", UseShellExecute = true });
-            if (ImGui.IsItemHovered()) UiGui.SetTooltip("Support development on Ko-fi");
+            DrawSupport(lcarsSupportWidth);
             return;
         }
         var origin = ImGui.GetCursorScreenPos();
@@ -172,9 +193,7 @@ public class MainWindow : Window, IDisposable
         var headingRight = Math.Max(titleRight, ImGui.GetItemRectMax().X);
         var wrap = headingRight + 20 * s + controlWidth > origin.X + width;
         ImGui.SetCursorScreenPos(origin + new Vector2(wrap ? 0 : width - controlWidth, wrap ? headerHeight : (ChocoboPresentation.Compact ? 21 : 19) * s));
-        if (UiGui.IconButton("\u2661 Ko-fi \u2661", MaterialIcon.Heart, new Vector2(supportWidth, ImGui.GetFrameHeight()), MaterialIcon.ExternalLink, UiText.T("Support on Ko-fi")))
-            Process.Start(new ProcessStartInfo { FileName = "https://ko-fi.com/mcvaxius", UseShellExecute = true });
-        if (ImGui.IsItemHovered()) UiGui.SetTooltip("Support development on Ko-fi");
+        DrawSupport(supportWidth);
         var bottom = Math.Max(ImGui.GetItemRectMax().Y, origin.Y + headerHeight);
         ImGui.SetCursorScreenPos(origin);
         ImGui.Dummy(new Vector2(width, Math.Max(ChocoboPresentation.HeaderHeight * s, bottom - origin.Y)));
@@ -220,25 +239,31 @@ public class MainWindow : Window, IDisposable
             // The three stacked groups also retain their native Spacing items.
             var colourBody = (horizontal ? Math.Max(colourRows, actionBody) + 4 * s : colourRows * 2 + actionBody + 12 * s)
                 + (ChocoboPresentation.Compact ? 5 : 10) * s;
-            var colourHeight = Math.Max(ChocoboPresentation.Compact ? 227 : 264,
-                PanelHeight("Colour Calculation", "Select your chocobo's current and target colours, then calculate the feeding path.", colourBody) / s);
+            var compact = ChocoboPresentation.Compact;
+            const string colourTitle = "Colour Calculation";
+            const string colourSubtitle = "Select your chocobo's current and target colours, then calculate the feeding path.";
+            var colourHeight = compact
+                ? Math.Max(0, colourBody + ChocoboPresentation.PanelPadding.Y * 2 * s) / s
+                : Math.Max(264, PanelHeight(colourTitle, colourSubtitle, colourBody) / s);
             Panel("##ColourCalculation", colourHeight, () =>
             {
-                Heading("Colour Calculation", "Select your chocobo's current and target colours, then calculate the feeding path.");
-                ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (ChocoboPresentation.Compact ? 5 : 10) * s);
+                if (!compact) Heading(colourTitle, colourSubtitle);
+                ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (compact ? 5 : 10) * s);
                 DrawColorSelection();
             });
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() + Math.Max(0, ChocoboPresentation.Gap * s - 4 * s));
             var splitResults = false;
-            if (MaterialTheme.Current.IsLcars)
+            if (compact || MaterialTheme.Current.IsLcars)
             {
                 float minimumFruitWidth;
                 using (UiText.Font(UiFontRole.BodyStrong))
                     minimumFruitWidth = new[] { "Fruit", "Required", "Owned", "Status" }
                         .Sum(label => MaterialText.Measure(UiText.T(label)).X + ImGui.GetStyle().CellPadding.X * 2)
                         + ChocoboPresentation.PanelPadding.X * 2 * s;
-                splitResults = ImGui.GetContentRegionAvail().X >= Math.Max(1000 * s, minimumFruitWidth * 2 + 16 * s);
+                splitResults = ImGui.GetContentRegionAvail().X >= Math.Max(1000 * s, minimumFruitWidth * 2 + 32 * s);
             }
+            using var resultCellPadding = new MaterialStyleScope();
+            if (splitResults && compact) resultCellPadding.Style(ImGuiStyleVar.CellPadding, new Vector2(6 * s, 0));
             if (splitResults && ImGui.BeginTable("##LcarsResultPanels", 2, ImGuiTableFlags.SizingStretchSame | ImGuiTableFlags.NoSavedSettings))
             {
                 try
@@ -270,12 +295,21 @@ public class MainWindow : Window, IDisposable
     private float DrawFruitPanel()
     {
         var s = MaterialTheme.Metrics.Scale;
-        var fruitHeight = Math.Max(ChocoboPresentation.Compact ? 191 : 230,
-            PanelHeight("Required Fruits", "The following fruits are required for this colour change.", (ChocoboPresentation.Compact ? 105 : 126) * s) / s);
+        var compact = ChocoboPresentation.Compact;
+        const string title = "Required Fruits";
+        var subtitle = compact ? null : "The following fruits are required for this colour change.";
+        var bodyHeight = (compact ? 105 : 126) * s;
+        if (compact && lastResult is not null)
+        {
+            var rowHeight = Math.Max(30 * s, ImGui.GetTextLineHeight() + 4 * s);
+            bodyHeight = (lastResult.FruitCounts.Count + 1) * rowHeight + 4 * ImGui.GetTextLineHeightWithSpacing();
+            bodyHeight = Math.Max(bodyHeight, (Math.Min(6, lastResult.Fruits.Count) + 1) * ImGui.GetTextLineHeightWithSpacing() + 20 * s);
+        }
+        var fruitHeight = Math.Max(compact ? 165 : 230, PanelHeight(title, subtitle, bodyHeight) / s);
         Panel("##RequiredFruits", fruitHeight, () =>
         {
-            Heading("Required Fruits", "The following fruits are required for this colour change.");
-            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (ChocoboPresentation.Compact ? 3 : 8) * s);
+            Heading(title, subtitle);
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (compact ? 3 : 8) * s);
             if (lastResult is null)
                 DrawEmptyFruitTable();
             else
@@ -298,22 +332,26 @@ public class MainWindow : Window, IDisposable
     private void DrawFeedingOrderPanel(float minimumHeight = 0)
     {
         var s = MaterialTheme.Metrics.Scale;
-        var emptyPadding = (ChocoboPresentation.Compact ? 8 : 12) * s;
+        var compact = ChocoboPresentation.Compact;
+        const string title = "Feeding order";
+        var subtitle = compact ? null : "Feed the following fruits to your chocobo in order.";
+        var emptyPadding = (compact ? 8 : 12) * s;
         var emptyWidth = Math.Max(1, ImGui.GetContentRegionAvail().X - ChocoboPresentation.PanelPadding.X * 2 * s
             - emptyPadding * 2 - 40 * s - 1 - ImGui.GetStyle().ChildBorderSize * 2);
         var emptyHeight = MathF.Ceiling(Math.Max(24 * s, MaterialText.Measure(UiText.T("Your feeding order will appear here."), false, emptyWidth).Y)
             + emptyPadding * 2 + ImGui.GetStyle().ChildBorderSize * 2);
-        var feedBodyHeight = Math.Max((ChocoboPresentation.Compact ? 56 : 80) * s, lastResult is null ? emptyHeight : 0);
-        var minimumFeedHeight = PanelHeight("Feeding order", "Feed the following fruits to your chocobo in order.",
-            feedBodyHeight + (ChocoboPresentation.Compact ? 0 : 2) * s) / s;
-        var feedHeight = Math.Max(minimumHeight, Math.Max(ChocoboPresentation.Compact ? 139 : 180, minimumFeedHeight));
+        var feedBodyHeight = Math.Max((compact ? 56 : 80) * s, lastResult is null ? emptyHeight : 0);
+        if (compact && lastResult is not null)
+            feedBodyHeight = Math.Max(feedBodyHeight, Math.Min(6, lastResult.Fruits.Count) * (ImGui.GetTextLineHeight() + 4 * s) + emptyPadding * 2);
+        var minimumFeedHeight = PanelHeight(title, subtitle, feedBodyHeight + (compact ? 0 : 2) * s) / s;
+        var feedHeight = Math.Max(minimumHeight, Math.Max(compact ? 139 : 180, minimumFeedHeight));
         if (minimumHeight <= 0 && lastResult is null && ImGui.GetContentRegionAvail().Y / s >= minimumFeedHeight)
             feedHeight = Math.Min(feedHeight, ImGui.GetContentRegionAvail().Y / s);
         Panel("##FeedingOrderPanel", feedHeight, () =>
         {
-            Heading("Feeding order", "Feed the following fruits to your chocobo in order.");
-            if (!ChocoboPresentation.Compact) ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 2 * s);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(ChocoboPresentation.Compact ? 8 : 12) * s);
+            Heading(title, subtitle, compact && lastResult is not null ? UiText.F("{0}", lastResult.TotalFruits) : null);
+            if (!compact) ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 2 * s);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(emptyPadding));
             bool visible;
             using (var surface = new MaterialStyleScope())
             {
@@ -336,7 +374,7 @@ public class MainWindow : Window, IDisposable
         });
     }
 
-    private static float PanelHeight(string title, string subtitle, float bodyHeight)
+    private static float PanelHeight(string title, string? subtitle, float bodyHeight)
     {
         var s = MaterialTheme.Metrics.Scale;
         var padding = ChocoboPresentation.PanelPadding * s;
@@ -361,7 +399,7 @@ public class MainWindow : Window, IDisposable
             finally { ImGui.SetWindowFontScale(fontScale); }
         }
         return MathF.Ceiling(padding.Y * 2 + titleHeight + (ChocoboPresentation.HeadingAdvance + (MaterialTheme.Current.IsLcars ? 12 : 0)) * s
-            + MaterialText.Measure(UiText.T(subtitle), false, width).Y + 8 * s + bodyHeight);
+            + (subtitle is null ? 0 : MaterialText.Measure(UiText.T(subtitle), false, width).Y) + 8 * s + bodyHeight);
     }
 
     private static void Panel(string id, float logicalHeight, Action draw)
@@ -398,9 +436,12 @@ public class MainWindow : Window, IDisposable
         ImGui.PopStyleVar(2);
     }
 
-    private static void Heading(string title, string subtitle)
+    private static void Heading(string title, string? subtitle, string? count = null)
     {
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MaterialTheme.Metrics.Scale);
+        var s = MaterialTheme.Metrics.Scale;
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + s);
+        var start = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
         using (UiText.Font(UiFontRole.PluginName))
         {
             var fontScale = ImGuiP.GetCurrentWindow().FontWindowScale;
@@ -413,8 +454,22 @@ public class MainWindow : Window, IDisposable
             }
             finally { ImGui.SetWindowFontScale(fontScale); }
         }
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (ChocoboPresentation.HeadingAdvance - 1) * MaterialTheme.Metrics.Scale);
-        UiGui.TextColored(MaterialTheme.Current.Colors.OnSurfaceVariant, subtitle);
+        if (count is not null)
+        {
+            var textSize = MaterialText.Measure(count);
+            var badgeSize = textSize + new Vector2(20, 8) * s;
+            var badgeStart = new Vector2(start.X + width - badgeSize.X, start.Y + 4 * s);
+            if (badgeStart.X >= ImGui.GetItemRectMax().X + 8 * s)
+            {
+                var colors = MaterialTheme.Current.Colors;
+                var drawList = ImGui.GetWindowDrawList();
+                drawList.AddRectFilled(badgeStart, badgeStart + badgeSize, MaterialCanvas.Color(colors.PrimaryContainer), 4 * s);
+                drawList.AddRect(badgeStart, badgeStart + badgeSize, MaterialCanvas.Color(colors.Primary), 4 * s);
+                MaterialText.AddText(drawList, badgeStart + new Vector2(10, 4) * s, MaterialCanvas.Color(colors.OnPrimaryContainer), count);
+            }
+        }
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (ChocoboPresentation.HeadingAdvance - 1) * s);
+        if (subtitle is not null) UiGui.TextColored(MaterialTheme.Current.Colors.OnSurfaceVariant, subtitle);
     }
 
     private static void DrawEmptyFruitTable()
@@ -513,25 +568,18 @@ public class MainWindow : Window, IDisposable
         try
         {
             if (horizontal) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, width - saveMinimum - copyMinimum - gap));
-            var saveWidth = horizontal ? saveMinimum : width;
-            ImGui.BeginDisabled(!canSave);
-            if (UiGui.IconButton("Save Plan & Switch to Automation", MaterialIcon.Save, new Vector2(saveWidth, UiGui.IconButtonHeight("Save Plan & Switch to Automation", saveWidth)), logicalIconSize: 28, logicalGap: 14))
+            if (ChocoboPresentation.Compact)
             {
-                SavePlanFromResult(plugin.GameData.CharacterName, plugin.GameData.WorldName);
-                statusMessage = "Plan saved! Switched to Automation tab.";
-                selectAutomationTabNextFrame = true;
+                DrawCopy();
+                if (horizontal) ImGui.SameLine();
+                DrawSave();
             }
-            ImGui.EndDisabled();
-            if (horizontal) ImGui.SameLine();
-            ImGui.BeginDisabled(!usable);
-            appearance.Style(ImGuiStyleVar.ButtonTextAlign, new Vector2(ChocoboPresentation.Compact ? .545f : .565f, .5f));
-            var copyWidth = horizontal ? copyMinimum : width;
-            if (UiGui.IconButton("Copy Results to Clipboard", MaterialIcon.Copy, new Vector2(copyWidth, UiGui.IconButtonHeight("Copy Results to Clipboard", copyWidth)), logicalIconSize: 28, logicalGap: 18))
+            else
             {
-                ImGui.SetClipboardText(FormatResultsForClipboard());
-                statusMessage = "Results copied to clipboard!";
+                DrawSave();
+                if (horizontal) ImGui.SameLine();
+                DrawCopy();
             }
-            ImGui.EndDisabled();
         }
         finally
         {
@@ -540,6 +588,41 @@ public class MainWindow : Window, IDisposable
                 ImGui.PopID();
                 ImGui.EndChild();
             }
+        }
+
+        void DrawCopy()
+        {
+            using var copyStyle = new MaterialStyleScope();
+            copyStyle.Style(ImGuiStyleVar.ButtonTextAlign, new Vector2(ChocoboPresentation.Compact ? .545f : .565f, .5f));
+            ImGui.BeginDisabled(!usable);
+            var copyWidth = horizontal ? copyMinimum : width;
+            if (UiGui.IconButton("Copy Results to Clipboard", MaterialIcon.Copy, new Vector2(copyWidth, UiGui.IconButtonHeight("Copy Results to Clipboard", copyWidth)), logicalIconSize: 28, logicalGap: 18))
+            {
+                ImGui.SetClipboardText(FormatResultsForClipboard());
+                statusMessage = "Results copied to clipboard!";
+            }
+            ImGui.EndDisabled();
+        }
+
+        void DrawSave()
+        {
+            using var saveStyle = new MaterialStyleScope();
+            if (ChocoboPresentation.Compact && !MaterialTheme.Current.IsLcars)
+            {
+                saveStyle.Color(ImGuiCol.Text, colors.OnPrimary);
+                saveStyle.Color(ImGuiCol.Button, colors.Primary);
+                saveStyle.Color(ImGuiCol.ButtonHovered, MaterialColor.Layer(colors.Primary, colors.OnPrimary, .08f));
+                saveStyle.Color(ImGuiCol.ButtonActive, MaterialColor.Layer(colors.Primary, colors.OnPrimary, .14f));
+            }
+            ImGui.BeginDisabled(!canSave);
+            var saveWidth = horizontal ? saveMinimum : width;
+            if (UiGui.IconButton("Save Plan & Switch to Automation", MaterialIcon.Save, new Vector2(saveWidth, UiGui.IconButtonHeight("Save Plan & Switch to Automation", saveWidth)), logicalIconSize: 28, logicalGap: 14))
+            {
+                SavePlanFromResult(plugin.GameData.CharacterName, plugin.GameData.WorldName);
+                statusMessage = "Plan saved! Switched to Automation tab.";
+                selectAutomationTabNextFrame = true;
+            }
+            ImGui.EndDisabled();
         }
     }
 
@@ -659,7 +742,6 @@ public class MainWindow : Window, IDisposable
         {
             ImGui.Dummy(new Vector2(0, 28 * MaterialTheme.Metrics.Scale));
             DrawCalculateButton(horizontal ? 4 * s : 0);
-            DrawChocoboColorDetection();
         }
         ImGui.PopID();
     }
@@ -727,18 +809,19 @@ public class MainWindow : Window, IDisposable
 
     private void DrawCalculateButton(float extraWidth)
     {
-        using var font = UiText.Font(UiFontRole.Counter);
-        if (UiGui.FilledAction("Calculate Feeding Path", MaterialIcon.Calculator, currentColorIndex == targetColorIndex, extraWidth))
+        using (UiText.Font(UiFontRole.Counter))
         {
-            RunCalculation();
+            if (UiGui.FilledAction("Calculate Feeding Path", MaterialIcon.Calculator, currentColorIndex == targetColorIndex, extraWidth))
+                RunCalculation();
         }
-        if (currentColorIndex == targetColorIndex)
-            UiGui.TextColored(ColorYellow, "Current and target colours are the same!");
-
-        if (!string.IsNullOrEmpty(statusMessage))
+        if (ChocoboPresentation.Compact) DrawChocoboColorDetection();
+        using (UiText.Font(UiFontRole.Counter))
         {
-            UiGui.Text(statusMessage);
+            if (currentColorIndex == targetColorIndex)
+                UiGui.TextColored(ColorYellow, "Current and target colours are the same!");
+            if (!string.IsNullOrEmpty(statusMessage)) UiGui.Text(statusMessage);
         }
+        if (!ChocoboPresentation.Compact) DrawChocoboColorDetection();
     }
 
     private void RunCalculation()
@@ -791,8 +874,11 @@ public class MainWindow : Window, IDisposable
     // Feature 3: Inventory requirements with red/yellow/green colour coding
     private void DrawInventoryRequirements()
     {
-        UiGui.Text(UiText.Interpolated($"Total Fruits Required: {lastResult!.TotalFruits}"));
-        ImGui.Spacing();
+        if (!ChocoboPresentation.Compact)
+        {
+            UiGui.Text(UiText.Interpolated($"Total Fruits Required: {lastResult!.TotalFruits}"));
+            ImGui.Spacing();
+        }
 
         var fruitCounts = plugin.GameData.IsLoggedIn
             ? plugin.GameData.GetAllFruitCounts()
@@ -803,13 +889,16 @@ public class MainWindow : Window, IDisposable
         {
             // Use scaled widths based on font size to handle UI scaling >100%
             var scale = MaterialTheme.Metrics.Scale;
-            ImGui.TableSetupColumn("Fruit", ImGuiTableColumnFlags.WidthStretch, 1.4f);
-            ImGui.TableSetupColumn("Required", ImGuiTableColumnFlags.WidthStretch, 1);
-            ImGui.TableSetupColumn("Owned", ImGuiTableColumnFlags.WidthStretch, 1);
-            ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthStretch, 1);
+            ImGui.TableSetupColumn("Fruit", ImGuiTableColumnFlags.WidthStretch, ChocoboPresentation.Compact ? 2.3f : 1.4f);
+            foreach (var label in new[] { "Required", "Owned", "Status" })
+            {
+                if (ChocoboPresentation.Compact)
+                    ImGui.TableSetupColumn(label, ImGuiTableColumnFlags.WidthFixed, Math.Max(60 * scale, MaterialText.Measure(UiText.T(label)).X + 5 * scale));
+                else ImGui.TableSetupColumn(label, ImGuiTableColumnFlags.WidthStretch, 1);
+            }
             UiGui.TableHeadersRow((ChocoboPresentation.Compact ? 30 : 40) * scale);
 
-            foreach (var kvp in lastResult.FruitCounts.OrderByDescending(x => x.Value))
+            foreach (var kvp in lastResult!.FruitCounts.OrderByDescending(x => x.Value))
             {
                 var required = kvp.Value;
                 var owned = fruitCounts != null && fruitCounts.ContainsKey(kvp.Key)
@@ -854,7 +943,7 @@ public class MainWindow : Window, IDisposable
             ImGui.EndTable();
         }
 
-        if (plugin.GameData.IsLoggedIn && !allSatisfied)
+        if (!ChocoboPresentation.Compact && plugin.GameData.IsLoggedIn && !allSatisfied)
         {
             UiGui.TextColored(ColorYellow, "You need more fruits. Acquire them however you prefer.");
         }
@@ -907,7 +996,7 @@ public class MainWindow : Window, IDisposable
                 UiGui.TextColored(ColorGreen, "All required fruits are in your inventory. Head to the Automation tab to start.");
             }
 
-            UiGui.TextColored(ColorGrey, "Automation controls live in the Automation tab.");
+            if (!ChocoboPresentation.Compact) UiGui.TextColored(ColorGrey, "Automation controls live in the Automation tab.");
         }
     }
 
